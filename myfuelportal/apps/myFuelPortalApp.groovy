@@ -20,6 +20,7 @@ definition(
 )
 
 @groovy.transform.Field static final BigDecimal DEFAULT_PRICE = 3.00
+@groovy.transform.Field static final String VERSION = "1.3.2"
 
 preferences {
     page(name: "mainPage")
@@ -48,6 +49,7 @@ def mainPage() {
         } else if (state.lastSuccess) {
             section(header("Status")) { paragraph "Last update: ${state.lastSuccess}" }
         }
+        section { paragraph "<small style='color:#666'>version ${VERSION}</small>" }
     }
 }
 
