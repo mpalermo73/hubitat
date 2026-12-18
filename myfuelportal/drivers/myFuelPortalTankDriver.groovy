@@ -28,6 +28,7 @@ metadata {
         attribute "customerSince", "string"
         attribute "dailyUsage", "number"
         attribute "daysUntilEmpty", "number"
+        attribute "daysUntilReorder", "number"
         attribute "costToFill", "number"
         attribute "lastUpdated", "string"
     }
@@ -62,12 +63,12 @@ def updateTank(Map tank) {
         double cost = Math.max(0d, tank.capacity * fill - tank.gallons) * price
         sendEvent(name: "costToFill", value: Math.round(cost * 100) / 100.0d, unit: "\$")
     }
-    if (tank.gallons != null) updateUsage(tank.readingDate ?: today(), tank.gallons, tank.capacity)
+    if (tank.gallons != null) updateUsage(tank.readingDate ?: today(), tank.gallons, tank.capacity, tank.reorderPct)
     sendEvent(name: "lastUpdated", value: new Date().format("yyyy-MM-dd HH:mm:ss", location.timeZone))
 }
 
 // Average daily drop over the last 14 days, one reading per date; a rise beyond gauge jitter is a fill, so that day and the day before are skipped.
-private void updateUsage(String day, Double gallons, Double capacity) {
+private void updateUsage(String day, Double gallons, Double capacity, reorderPct) {
     List readings = state.readings ?: []
     if (!readings || day > readings[-1].date) readings << [date: day, gallons: gallons]
     readings = readings.findAll { daysBetween(it.date, day) <= 14 }
@@ -94,9 +95,14 @@ private void updateUsage(String day, Double gallons, Double capacity) {
     if (counted < 7) return
 
     double usage = Math.max(0d, Math.round(burned / counted * 100) / 100.0d)
-    long days = usage > 0 ? (Math.floor(gallons / usage) as long) - Math.max(0, daysBetween(day, today())) : 999L
+    int age = Math.max(0, daysBetween(day, today()))
+    long days = usage > 0 ? (Math.floor(gallons / usage) as long) - age : 999L
     sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
     sendEvent(name: "daysUntilEmpty", value: Math.max(0L, Math.min(999L, days)), unit: "days")
+    if (capacity) {
+        long reorder = usage > 0 ? (Math.floor((gallons - capacity * reorderPct / 100d) / usage) as long) - age : 999L
+        sendEvent(name: "daysUntilReorder", value: Math.max(0L, Math.min(999L, reorder)), unit: "days")
+    }
 }
 
 String today() {

@@ -20,6 +20,7 @@ definition(
 )
 
 @groovy.transform.Field static final BigDecimal DEFAULT_PRICE = 3.00
+@groovy.transform.Field static final BigDecimal DEFAULT_REORDER_PCT = 30
 @groovy.transform.Field static final String VERSION = "1.3.2"
 
 preferences {
@@ -33,6 +34,7 @@ def mainPage() {
             paragraph "<small style='color:#666'>Enter the \"youraccount\" part of youraccount.myfuelportal.com, or a full domain if your provider uses one.</small>"
             input "pricePerGallon", "decimal", title: "Price per gallon (\$)", required: false, range: "0..*", defaultValue: DEFAULT_PRICE
             paragraph "<small style='color:#666'>Used for costToFill when the portal doesn't publish a price.</small>"
+            input "reorderPct", "decimal", title: "Reorder at (% of tank)", required: false, range: "0..100", defaultValue: DEFAULT_REORDER_PCT
         }
         section(header("Auth")) {
             input "username", "text", title: "Portal email", required: true
@@ -290,7 +292,7 @@ private void updateTank(Map tank, String key, Map account) {
         if (txtEnable) log.info "MyFuelPortal: created ${label}"
     }
     if (txtEnable) log.info "MyFuelPortal: ${child.displayName}: ${tank.level}% (${tank.gallons} gal), next delivery ${tank.nextDelivery ?: 'unknown'}"
-    child.updateTank(tank + account + [manualPrice: pricePerGallon ?: DEFAULT_PRICE])
+    child.updateTank(tank + account + [manualPrice: pricePerGallon ?: DEFAULT_PRICE, reorderPct: reorderPct ?: DEFAULT_REORDER_PCT])
 }
 
 // The Logs page renders HTML, so bodies are escaped; scripts/styles are dropped and the CSRF token redacted.
