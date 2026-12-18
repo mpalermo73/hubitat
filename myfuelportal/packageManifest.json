@@ -5,7 +5,7 @@
   "version": "1.4.0",
   "dateReleased": "2026-12-17",
   "documentationLink": "https://github.com/mpalermo73/hubitat/tree/main/myfuelportal",
-  "releaseNotes": "1.4.0: daysUntilReorder counts down to the app's \"Reorder at (% of tank)\" level (default 30%); emptyDate and reorderDate show the day each count lands on; the app's settings page shows the installed version at the bottom; tank devices drop state left over from older versions.\n\nAfter Install\n---------------------------\n- open MyFuelPortal Manager from Integrations\n- enter your provider's subdomain from the myfuelportal.com url you use\n- enter your portal email and password\n- click Done\n- dailyUsage and daysUntilEmpty appear in the tank's device after 7 days of readings",
+  "releaseNotes": "1.4.0\n---------------------------\n- daysUntilReorder: days until the tank reaches the app's \"Reorder at (% of tank)\" level (default 30%)\n- emptyDate and reorderDate: the day each countdown lands on\n- at or below the reorder level, daysUntilReorder is 0 and reorderDate is today right away\n- the app's settings page shows the installed version at the bottom\n- tank devices drop state left over from older versions\n\nAfter Install\n---------------------------\n- open MyFuelPortal Manager from Integrations\n- enter your provider's subdomain from the myfuelportal.com url you use\n- enter your portal email and password\n- click Done\n- dailyUsage and daysUntilEmpty appear in the tank's device after 7 days of readings",
   "apps": [
     {
       "id": "myfuelportal-manager-app",
