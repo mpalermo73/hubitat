@@ -50,8 +50,8 @@ def refresh() {
 
 def updateTank(Map tank) {
     if (logEnable) log.debug "updateTank: ${tank}"
-    // readings is the only state the driver keeps; anything else is left over from an older version.
-    state.keySet().findAll { it != "readings" }.each { state.remove(it) }
+    // State keys used by older versions.
+    ["usage", "lastDelivery", "fillDate"].each { state.remove(it) }
     Map units = [tankLevel: "%", gallons: "gal", capacity: "gal", pricePerGallon: "\$/gal", accountBalance: "\$"]
     [tankLevel: tank.level, gallons: tank.gallons, capacity: tank.capacity, product: tank.product,
      deliveryMode: tank.deliveryMode, pricePerGallon: tank.pricePerGallon, readingDate: tank.readingDate,
@@ -100,17 +100,15 @@ private void updateUsage(String day, Double gallons, Double capacity, reorderPct
 
     double usage = Math.max(0d, Math.round(burned / counted * 100) / 100.0d)
     int age = Math.max(0, daysBetween(day, today()))
-    long days = usage > 0 ? (Math.floor(gallons / usage) as long) - age : 999L
     sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
-    days = Math.max(0L, Math.min(999L, days))
-    sendEvent(name: "daysUntilEmpty", value: days, unit: "days")
-    sendEvent(name: "emptyDate", value: usage > 0 ? plusDays(days) : "none")
-    if (capacity) {
-        long reorder = usage > 0 ? (Math.floor((gallons - capacity * reorderPct / 100d) / usage) as long) - age : 999L
-        reorder = Math.max(0L, Math.min(999L, reorder))
-        sendEvent(name: "daysUntilReorder", value: reorder, unit: "days")
-        sendEvent(name: "reorderDate", value: usage > 0 ? plusDays(reorder) : "none")
-    }
+    sendCountdown("daysUntilEmpty", "emptyDate", gallons, usage, age)
+    if (capacity) sendCountdown("daysUntilReorder", "reorderDate", gallons - capacity * reorderPct / 100d, usage, age)
+}
+
+private void sendCountdown(String daysName, String dateName, double gallonsLeft, double usage, int age) {
+    long days = usage > 0 ? Math.max(0L, Math.min(999L, (Math.floor(gallonsLeft / usage) as long) - age)) : 999L
+    sendEvent(name: daysName, value: days, unit: "days")
+    sendEvent(name: dateName, value: usage > 0 ? plusDays(days) : "none")
 }
 
 String today() {
