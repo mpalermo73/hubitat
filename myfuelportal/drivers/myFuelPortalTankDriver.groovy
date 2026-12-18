@@ -48,6 +48,8 @@ def refresh() {
 
 def updateTank(Map tank) {
     if (logEnable) log.debug "updateTank: ${tank}"
+    // readings is the only state the driver keeps; anything else is left over from an older version.
+    state.keySet().findAll { it != "readings" }.each { state.remove(it) }
     Map units = [tankLevel: "%", gallons: "gal", capacity: "gal", pricePerGallon: "\$/gal", accountBalance: "\$"]
     [tankLevel: tank.level, gallons: tank.gallons, capacity: tank.capacity, product: tank.product,
      deliveryMode: tank.deliveryMode, pricePerGallon: tank.pricePerGallon, readingDate: tank.readingDate,
