@@ -28,6 +28,9 @@ metadata {
         attribute "customerSince", "string"
         attribute "dailyUsage", "number"
         attribute "daysUntilEmpty", "number"
+        attribute "daysUntilReorder", "number"
+        attribute "emptyDate", "string"
+        attribute "reorderDate", "string"
         attribute "costToFill", "number"
         attribute "lastUpdated", "string"
     }
@@ -47,6 +50,8 @@ def refresh() {
 
 def updateTank(Map tank) {
     if (logEnable) log.debug "updateTank: ${tank}"
+    // State keys used by older versions.
+    ["usage", "lastDelivery", "fillDate"].each { state.remove(it) }
     Map units = [tankLevel: "%", gallons: "gal", capacity: "gal", pricePerGallon: "\$/gal", accountBalance: "\$"]
     [tankLevel: tank.level, gallons: tank.gallons, capacity: tank.capacity, product: tank.product,
      deliveryMode: tank.deliveryMode, pricePerGallon: tank.pricePerGallon, readingDate: tank.readingDate,
@@ -62,12 +67,12 @@ def updateTank(Map tank) {
         double cost = Math.max(0d, tank.capacity * fill - tank.gallons) * price
         sendEvent(name: "costToFill", value: Math.round(cost * 100) / 100.0d, unit: "\$")
     }
-    if (tank.gallons != null) updateUsage(tank.readingDate ?: today(), tank.gallons, tank.capacity)
+    if (tank.gallons != null) updateUsage(tank.readingDate ?: today(), tank.gallons, tank.capacity, tank.reorderPct)
     sendEvent(name: "lastUpdated", value: new Date().format("yyyy-MM-dd HH:mm:ss", location.timeZone))
 }
 
 // Average daily drop over the last 14 days, one reading per date; a rise beyond gauge jitter is a fill, so that day and the day before are skipped.
-private void updateUsage(String day, Double gallons, Double capacity) {
+private void updateUsage(String day, Double gallons, Double capacity, reorderPct) {
     List readings = state.readings ?: []
     if (!readings || day > readings[-1].date) readings << [date: day, gallons: gallons]
     readings = readings.findAll { daysBetween(it.date, day) <= 14 }
@@ -91,16 +96,30 @@ private void updateUsage(String day, Double gallons, Double capacity) {
         lastDrop = drop
         lastDays = days
     }
-    if (counted < 7) return
+    Double usage = counted < 7 ? null : Math.max(0d, Math.round(burned / counted * 100) / 100.0d)
+    int age = Math.max(0, daysBetween(day, today()))
+    if (usage != null) sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
+    sendCountdown("daysUntilEmpty", "emptyDate", gallons, usage, age)
+    if (capacity && reorderPct) sendCountdown("daysUntilReorder", "reorderDate", gallons - capacity * reorderPct / 100d, usage, age)
+}
 
-    double usage = Math.max(0d, Math.round(burned / counted * 100) / 100.0d)
-    long days = usage > 0 ? (Math.floor(gallons / usage) as long) - Math.max(0, daysBetween(day, today())) : 999L
-    sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
-    sendEvent(name: "daysUntilEmpty", value: Math.max(0L, Math.min(999L, days)), unit: "days")
+private void sendCountdown(String daysName, String dateName, double gallonsLeft, Double usage, int age) {
+    // At or below the target level: 0 days and today, whatever the usage; above it, nothing until usage is known.
+    if (gallonsLeft > 0 && usage == null) return
+    boolean never = gallonsLeft > 0 && usage <= 0
+    long days = gallonsLeft <= 0 ? 0L : never ? 999L : Math.max(0L, Math.min(999L, (Math.floor(gallonsLeft / usage) as long) - age))
+    sendEvent(name: daysName, value: days, unit: "days")
+    sendEvent(name: dateName, value: never ? "none" : plusDays(days))
 }
 
 String today() {
     return new Date().format("yyyy-MM-dd", location.timeZone)
+}
+
+private String plusDays(long n) {
+    def fmt = new java.text.SimpleDateFormat("yyyy-MM-dd")
+    fmt.setTimeZone(TimeZone.getTimeZone("UTC"))
+    return fmt.format(new Date(fmt.parse(today()).time + n * 86400000L))
 }
 
 private int daysBetween(String from, String to) {
