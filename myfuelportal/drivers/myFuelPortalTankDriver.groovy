@@ -96,17 +96,16 @@ private void updateUsage(String day, Double gallons, Double capacity, reorderPct
         lastDrop = drop
         lastDays = days
     }
-    if (counted < 7) return
-
-    double usage = Math.max(0d, Math.round(burned / counted * 100) / 100.0d)
+    Double usage = counted < 7 ? null : Math.max(0d, Math.round(burned / counted * 100) / 100.0d)
     int age = Math.max(0, daysBetween(day, today()))
-    sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
+    if (usage != null) sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
     sendCountdown("daysUntilEmpty", "emptyDate", gallons, usage, age)
     if (capacity && reorderPct) sendCountdown("daysUntilReorder", "reorderDate", gallons - capacity * reorderPct / 100d, usage, age)
 }
 
-private void sendCountdown(String daysName, String dateName, double gallonsLeft, double usage, int age) {
-    // At or below the target level: 0 days and today, whatever the usage.
+private void sendCountdown(String daysName, String dateName, double gallonsLeft, Double usage, int age) {
+    // At or below the target level: 0 days and today, whatever the usage; above it, nothing until usage is known.
+    if (gallonsLeft > 0 && usage == null) return
     boolean never = gallonsLeft > 0 && usage <= 0
     long days = gallonsLeft <= 0 ? 0L : never ? 999L : Math.max(0L, Math.min(999L, (Math.floor(gallonsLeft / usage) as long) - age))
     sendEvent(name: daysName, value: days, unit: "days")
