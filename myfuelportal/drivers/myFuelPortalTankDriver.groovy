@@ -29,6 +29,8 @@ metadata {
         attribute "dailyUsage", "number"
         attribute "daysUntilEmpty", "number"
         attribute "daysUntilReorder", "number"
+        attribute "emptyDate", "string"
+        attribute "reorderDate", "string"
         attribute "costToFill", "number"
         attribute "lastUpdated", "string"
     }
@@ -100,15 +102,25 @@ private void updateUsage(String day, Double gallons, Double capacity, reorderPct
     int age = Math.max(0, daysBetween(day, today()))
     long days = usage > 0 ? (Math.floor(gallons / usage) as long) - age : 999L
     sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
-    sendEvent(name: "daysUntilEmpty", value: Math.max(0L, Math.min(999L, days)), unit: "days")
+    days = Math.max(0L, Math.min(999L, days))
+    sendEvent(name: "daysUntilEmpty", value: days, unit: "days")
+    sendEvent(name: "emptyDate", value: usage > 0 ? plusDays(days) : "none")
     if (capacity) {
         long reorder = usage > 0 ? (Math.floor((gallons - capacity * reorderPct / 100d) / usage) as long) - age : 999L
-        sendEvent(name: "daysUntilReorder", value: Math.max(0L, Math.min(999L, reorder)), unit: "days")
+        reorder = Math.max(0L, Math.min(999L, reorder))
+        sendEvent(name: "daysUntilReorder", value: reorder, unit: "days")
+        sendEvent(name: "reorderDate", value: usage > 0 ? plusDays(reorder) : "none")
     }
 }
 
 String today() {
     return new Date().format("yyyy-MM-dd", location.timeZone)
+}
+
+private String plusDays(long n) {
+    def fmt = new java.text.SimpleDateFormat("yyyy-MM-dd")
+    fmt.setTimeZone(TimeZone.getTimeZone("UTC"))
+    return fmt.format(new Date(fmt.parse(today()).time + n * 86400000L))
 }
 
 private int daysBetween(String from, String to) {
