@@ -34,7 +34,7 @@ def mainPage() {
             paragraph "<small style='color:#666'>Enter the \"youraccount\" part of youraccount.myfuelportal.com, or a full domain if your provider uses one.</small>"
             input "pricePerGallon", "decimal", title: "Price per gallon (\$)", required: false, range: "0..*", defaultValue: DEFAULT_PRICE
             paragraph "<small style='color:#666'>Used for costToFill when the portal doesn't publish a price.</small>"
-            input "reorderPct", "decimal", title: "Reorder at (% of tank)", required: false, range: "0..100", defaultValue: DEFAULT_REORDER_PCT
+            input "reorderPct", "decimal", title: "Reorder at (% of tank)", required: false, range: "1..100", defaultValue: DEFAULT_REORDER_PCT
         }
         section(header("Auth")) {
             input "username", "text", title: "Portal email", required: true
