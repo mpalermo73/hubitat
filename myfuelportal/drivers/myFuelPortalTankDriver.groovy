@@ -102,7 +102,7 @@ private void updateUsage(String day, Double gallons, Double capacity, reorderPct
     int age = Math.max(0, daysBetween(day, today()))
     sendEvent(name: "dailyUsage", value: usage, unit: "gal/day")
     sendCountdown("daysUntilEmpty", "emptyDate", gallons, usage, age)
-    if (capacity) sendCountdown("daysUntilReorder", "reorderDate", gallons - capacity * reorderPct / 100d, usage, age)
+    if (capacity && reorderPct) sendCountdown("daysUntilReorder", "reorderDate", gallons - capacity * reorderPct / 100d, usage, age)
 }
 
 private void sendCountdown(String daysName, String dateName, double gallonsLeft, double usage, int age) {
