@@ -41,7 +41,7 @@ def mainPage() {
         }
         section(header("Weather")) {
             input "weatherSource", "enum", title: "Weather source", required: false, options: ["Open-Meteo", "Device"], defaultValue: "Open-Meteo", submitOnChange: true
-            if (weatherSource == "Device") input "weatherDevice", "capability.temperatureMeasurement", title: "Outdoor temperature device", required: true
+            if (weatherSource == "Device") input "weatherDevice", "capability.temperatureMeasurement", title: "Weather device", required: true
             paragraph "<small style='color:#666'>Open-Meteo uses the hub's location. A device's windSpeed is recorded when it has one.</small>"
             input "historyMonths", "enum", title: "Keep history for", required: false, options: HISTORY_OPTIONS, defaultValue: DEFAULT_HISTORY_MONTHS
             if (app.getInstallationState() == "COMPLETE") href "chartPage", title: "Usage vs. weather"
