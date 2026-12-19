@@ -21,10 +21,13 @@ definition(
 
 @groovy.transform.Field static final BigDecimal DEFAULT_PRICE = 3.00
 @groovy.transform.Field static final BigDecimal DEFAULT_REORDER_PCT = 30
-@groovy.transform.Field static final String VERSION = "1.4.0"
+@groovy.transform.Field static final String DEFAULT_HISTORY_MONTHS = "12"
+@groovy.transform.Field static final String VERSION = "1.5.0"
+@groovy.transform.Field static final List HISTORY_OPTIONS = [["3": "3 months"], ["6": "6 months"], ["12": "12 months"], ["18": "18 months"], ["24": "24 months"]]
 
 preferences {
     page(name: "mainPage")
+    page(name: "chartPage")
 }
 
 def mainPage() {
@@ -35,6 +38,13 @@ def mainPage() {
             input "pricePerGallon", "decimal", title: "Price per gallon (\$)", required: false, range: "0..*", defaultValue: DEFAULT_PRICE
             paragraph "<small style='color:#666'>Used for costToFill when the portal doesn't publish a price.</small>"
             input "reorderPct", "decimal", title: "Reorder at (% of tank)", required: false, range: "1..100", defaultValue: DEFAULT_REORDER_PCT
+        }
+        section(header("Weather")) {
+            input "weatherSource", "enum", title: "Weather source", required: false, options: ["Open-Meteo", "Device"], defaultValue: "Open-Meteo", submitOnChange: true
+            if (weatherSource == "Device") input "weatherDevice", "capability.temperatureMeasurement", title: "Weather device", required: true
+            paragraph "<small style='color:#666'>Open-Meteo uses the hub's location. A device's windSpeed is recorded when it has one.</small>"
+            input "historyMonths", "enum", title: "Keep history for", required: false, options: HISTORY_OPTIONS, defaultValue: DEFAULT_HISTORY_MONTHS
+            if (app.getInstallationState() == "COMPLETE") href "chartPage", title: "Usage vs. weather"
         }
         section(header("Auth")) {
             input "username", "text", title: "Portal email", required: true
@@ -52,6 +62,14 @@ def mainPage() {
             section(header("Status")) { paragraph "Last update: ${state.lastSuccess}" }
         }
         section { paragraph "<small style='color:#666'>version ${VERSION}</small>" }
+    }
+}
+
+def chartPage() {
+    dynamicPage(name: "chartPage", title: "Usage vs. weather") {
+        getChildDevices().each { d ->
+            section(d.displayName) { paragraph d.currentValue("chart") ?: "The chart appears after the next new tank reading." }
+        }
     }
 }
 
@@ -292,7 +310,57 @@ private void updateTank(Map tank, String key, Map account) {
         if (txtEnable) log.info "MyFuelPortal: created ${label}"
     }
     if (txtEnable) log.info "MyFuelPortal: ${child.displayName}: ${tank.level}% (${tank.gallons} gal), next delivery ${tank.nextDelivery ?: 'unknown'}"
-    child.updateTank(tank + account + [manualPrice: pricePerGallon ?: DEFAULT_PRICE, reorderPct: reorderPct ?: DEFAULT_REORDER_PCT])
+    child.updateTank(tank + account + [manualPrice: pricePerGallon ?: DEFAULT_PRICE, reorderPct: reorderPct ?: DEFAULT_REORDER_PCT, historyMonths: (historyMonths ?: DEFAULT_HISTORY_MONTHS) as int])
+}
+
+// Outdoor temperature and wind in the hub's scale (°F and mph, or °C and km/h), averaged over start..end (yyyy-MM-dd)
+// from Open-Meteo, or a device's current values; null when unavailable.
+Map weather(String start, String end) {
+    boolean f = location.temperatureScale != "C"
+    Map units = [temp: f ? "°F" : "°C", wind: f ? "mph" : "km/h"]
+    try {
+        if (weatherSource == "Device") {
+            def t = weatherDevice?.currentState("temperature")
+            def w = weatherDevice?.hasAttribute("windSpeed") ? weatherDevice.currentState("windSpeed") : null
+            if (t == null) return null
+            BigDecimal temp = t.value as BigDecimal
+            String tu = t.unit?.toUpperCase() ?: ""
+            if (f && tu.contains("C")) temp = temp * 9 / 5 + 32
+            if (!f && tu.contains("F")) temp = (temp - 32) * 5 / 9
+            BigDecimal wind = null
+            if (w?.value != null) {
+                // km/h per device unit; an unknown unit is taken as the hub's.
+                BigDecimal kmh = (w.value as BigDecimal) * ([MPH: 1.609344, "M/S": 3.6, KN: 1.852, KNOTS: 1.852, KT: 1.852, KTS: 1.852, "KM/H": 1, KPH: 1, KMH: 1][w.unit?.trim()?.toUpperCase()] ?: (f ? 1.609344 : 1))
+                wind = f ? kmh / 1.609344 : kmh
+            }
+            return [temp: temp.setScale(1, BigDecimal.ROUND_HALF_UP), wind: wind?.setScale(1, BigDecimal.ROUND_HALF_UP), units: units]
+        }
+        if (location.latitude == null || location.longitude == null) {
+            log.warn "MyFuelPortal: weather unavailable: the hub's location is not set"
+            return null
+        }
+        // Open-Meteo's forecast API serves about 3 months back.
+        def fmt = new java.text.SimpleDateFormat("yyyy-MM-dd")
+        fmt.setTimeZone(TimeZone.getTimeZone("UTC"))
+        String earliest = fmt.format(new Date(fmt.parse(end).time - 90 * 86400000L))
+        Map params = [uri: "https://api.open-meteo.com/v1/forecast", timeout: 30, query: [latitude: location.latitude, longitude: location.longitude,
+            start_date: start < earliest ? earliest : start, end_date: end, daily: "temperature_2m_mean,wind_speed_10m_mean", timezone: location.timeZone.ID,
+            temperature_unit: f ? "fahrenheit" : "celsius", wind_speed_unit: f ? "mph" : "kmh"]]
+        Map out = null
+        httpGet(params) { resp ->
+            List t = resp.data.daily.temperature_2m_mean.findAll { it != null }
+            List w = resp.data.daily.wind_speed_10m_mean.findAll { it != null }
+            if (t) out = [temp: average(t), wind: w ? average(w) : null, units: units]
+        }
+        return out
+    } catch (e) {
+        log.warn "MyFuelPortal: weather unavailable: ${e.message}"
+        return null
+    }
+}
+
+private BigDecimal average(List values) {
+    return (values.sum() / values.size()).toBigDecimal().setScale(1, BigDecimal.ROUND_HALF_UP)
 }
 
 // The Logs page renders HTML, so bodies are escaped; scripts/styles are dropped and the CSRF token redacted.

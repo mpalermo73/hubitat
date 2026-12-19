@@ -1,11 +1,11 @@
 {
   "packageName": "MyFuelPortal Propane Integration",
-  "minimumHEVersion": "2.2.9",
+  "minimumHEVersion": "2.3.4",
   "author": "Matt Palermo",
-  "version": "1.4.0",
-  "dateReleased": "2026-12-17",
+  "version": "1.5.0",
+  "dateReleased": "2026-12-19",
   "documentationLink": "https://github.com/mpalermo73/hubitat/tree/main/myfuelportal",
-  "releaseNotes": "1.4.0\n---------------------------\n- daysUntilReorder: days until the tank reaches the app's \"Reorder at (% of tank)\" level (default 30%)\n- emptyDate and reorderDate: the day each countdown lands on\n- at or below the reorder level, daysUntilReorder is 0 and reorderDate is today right away\n- the app's settings page shows the installed version at the bottom\n- tank devices drop state left over from older versions\n\nAfter Install\n---------------------------\n- open MyFuelPortal Manager from Integrations\n- enter your provider's subdomain from the myfuelportal.com url you use\n- enter your portal email and password\n- click Done\n- dailyUsage and daysUntilEmpty appear in the tank's device after 7 days of readings",
+  "releaseNotes": "1.5.0\n---------------------------\n- each new tank reading records the outdoor temperature and wind since the previous reading, from Open-Meteo at the hub's location or from a weather device you pick\n- tank reading history is kept for 3 to 24 months (default 12), set by \"Keep history for\" in the app\n- chart: gallons per day against temperature and wind, on the app's \"Usage vs. weather\" page and as the tank's chart attribute for dashboards\n- needs hub version 2.3.4 or later\n\nAfter Install\n---------------------------\n- open MyFuelPortal Manager from Integrations\n- enter your provider's subdomain from the myfuelportal.com url you use\n- enter your portal email and password\n- click Done\n- dailyUsage and daysUntilEmpty appear in the tank's device after 7 days of readings",
   "apps": [
     {
       "id": "myfuelportal-manager-app",
